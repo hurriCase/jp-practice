@@ -1258,7 +1258,7 @@
       row('Data repo', repo),
       row('Token', token),
       el('p', { className: 'sheet-note' }, link,
-        ' — Repository access: only the data repo · Permissions → Contents: Read and write · any expiry. ',
+        ' — Repository access: Only select repositories → the data repo · Permissions: Add permissions → tick Contents, then set its Access to Read and write · any expiry. ',
         'The token stays in this browser only. Lessons, answers and Claude’s checks then sync through that repo, also offline (saved here, sent later).'));
     const connected = !!db?.gh;
     openSheet({
