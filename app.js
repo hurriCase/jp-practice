@@ -974,7 +974,7 @@
 
   /* ---------- panel ---------- */
   function showPanel(w, t) {
-    if (active) active.el.classList.remove('active');
+    if (active) { active.el.classList.remove('active'); active.remarks.remove(); }
     active = { el: w, token: t, remarks: el('div', { className: 'panel-remarks', hidden: true }) };
     w.classList.add('active');
     const body = $('#panel-body');
@@ -1019,7 +1019,9 @@
       }
       row('Kanji', list);
     }
-    body.append(dl, active.remarks);
+    body.append(dl);
+    // Remarks get their own full-width row under the Mark button.
+    $('#panel').append(active.remarks);
     fillPanelRemarks();
     updateMarkButton();
     $('#panel').hidden = false;
@@ -1046,7 +1048,7 @@
   }
 
   function closePanel() {
-    if (active) active.el.classList.remove('active');
+    if (active) { active.el.classList.remove('active'); active.remarks.remove(); }
     active = null;
     $('#panel').hidden = true;
     document.body.classList.remove('panel-open');

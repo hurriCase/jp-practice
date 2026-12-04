@@ -96,7 +96,7 @@ body.panel-open { padding-bottom: var(--panel-h, 0px); }
 /* Word panel: fixed sheet over the bottom of the content */
 .panel {
   position: fixed; left: 16px; right: 16px; bottom: 12px; z-index: 6;
-  max-height: 50vh; overflow: auto;
+  max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px); overflow: auto;   /* grows with its content */
   display: flex; flex-wrap: wrap; align-items: center; gap: .8em 2em;
   background: var(--surface); border: 1px solid var(--accent); border-radius: .75rem;
   padding: .9em 3em .9em 1.3em; box-shadow: 0 -6px 30px rgb(0 0 0 / .35);
@@ -275,7 +275,8 @@ li > .note-done { width: 1.15em; text-align: center; padding-top: .1em; }
 .forgot-btn.undo { color: var(--unknown); border-color: var(--unknown); }
 
 /* Remarks on unknown / forgotten words (in the word panel) */
-.panel-remarks { display: grid; gap: .35em; margin: .4em 0 .6em; }
+.panel-remarks { flex: 1 1 100%; display: grid; gap: .35em; margin: 0; }
+.panel-remarks .word-remark { margin-top: 0; width: 100%; }
 .panel-remarks[hidden] { display: none; }
 .word-remark, .phrase-note { font-size: .9em; min-height: 2.1em; padding: .35em .6em; resize: none; }
 
