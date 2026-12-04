@@ -309,6 +309,23 @@ li > .note-done { width: 1.15em; text-align: center; padding-top: .1em; }
   .menu-open .bar-row.menu > button { min-height: 2.75rem; text-align: left; }
   .menu-open .zoom { margin-left: 0; }
   .menu-open .zoom input { flex: 1; width: auto; }
-  .lesson-pick { flex: 1 1 100%; }
+  /* both lesson pickers share the second row */
+  .lesson-pick { flex: 1 1 40%; }
   .lesson-pick select { max-width: 100%; }
+  h1 { font-size: 1.05rem; }
+  .bar { transition: transform .2s ease; }
+  .bar-hidden .bar { transform: translateY(calc(-100% - env(safe-area-inset-top, 0px))); }
 }
+
+/* phones: back to the top once the header has slid away */
+.to-top {
+  position: fixed; z-index: 6; right: max(14px, env(safe-area-inset-right, 0px)); bottom: max(14px, env(safe-area-inset-bottom, 0px));
+  width: 2.9rem; height: 2.9rem; padding: 0; border-radius: 50%; font-size: 1.3rem; line-height: 1;
+  background: var(--surface); box-shadow: 0 4px 12px rgb(0 0 0 / .25); opacity: .9;
+}
+.to-top[hidden] { display: none; }
+.panel:not([hidden]) ~ .to-top, body:has(.panel:not([hidden])) .to-top { display: none; }
+
+/* a dialog is open: the lesson behind doesn't scroll */
+html.sheet-open, html.sheet-open body { overflow: hidden; }
+.sheet { overscroll-behavior: contain; }

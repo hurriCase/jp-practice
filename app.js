@@ -1218,10 +1218,12 @@
     }
     row.append(el('button', { type: 'button', textContent: 'Close', onclick: closeSheet }));
     sheet.hidden = false;
+    document.documentElement.classList.add('sheet-open');   // the lesson behind stays put
     (input ? field : form ? form.querySelector('input, select') : ta).focus();
   }
   function closeSheet() {
     $('#sheet').hidden = true;
+    document.documentElement.classList.remove('sheet-open');
     sheetAbort?.abort();
   }
   const sheetMsg = text => { $('#sheet-msg').textContent = text; };
@@ -1374,11 +1376,18 @@
   }
 
   // What the "New lessons" form asks for. Kept in prefs so the form opens as you left it.
-  const lessonAsk = () => Object.assign({ newWords: 3, mode: 'ja-en', count: 1, topic: '' }, prefs.lessonAsk || {});
+  // jaEn / enJa: how many lessons of each type.
+  function lessonAsk() {
+    const a = Object.assign({ newWords: 3, jaEn: 1, enJa: 0, topic: '' }, prefs.lessonAsk || {});
+    if (a.mode) { a.jaEn = a.mode === 'en-ja' ? 0 : a.count || 1; a.enJa = a.mode === 'en-ja' ? a.count || 1 : 0; delete a.mode; delete a.count; }
+    return a;
+  }
+  const lessonModes = ask => [...Array(ask.jaEn).fill('ja-en'), ...Array(ask.enJa).fill('en-ja')];
+  const lessonsOf = (n, mode) => `${n} ${modeName(mode)} lesson${n > 1 ? 's' : ''}`;
   const modeName = m => m === 'en-ja' ? 'English → Japanese' : 'Japanese → English';
   const newWordsText = n => n === 0 ? 'only words I already know' : `about ${n} new word${n > 1 ? 's' : ''}`;
 
-  function lessonPrompt(ask, made = []) {
+  function lessonPrompt(ask, mode, made = []) {
     const line = l => `- ${l.title}: ${l.sentences.map(s => jpText(s.tokens)).join(' ')}`;
     const earlier = [...P.lessons.slice(-15).map(id => line(P.data[id])), ...made.map(line)];
     return [
@@ -1388,7 +1397,7 @@
       '# Known vocabulary', knownList(), '',
       '# Earlier lessons (choose a different topic; never reuse these sentences)', ...(earlier.length ? earlier : ['(none)']), '',
       '# This request (overrides the default numbers in the rules)',
-      `- Type: ${modeName(ask.mode)}.${ask.mode === 'en-ja' ? ' Add "mode": "en-ja" and follow the "English → Japanese lessons" rules.' : ''}`,
+      `- Type: ${modeName(mode)}.${mode === 'en-ja' ? ' Add "mode": "en-ja" and follow the "English → Japanese lessons" rules.' : ''}`,
       `- New words: ${newWordsText(ask.newWords)} (words not in the known list). This is approximate: natural, ` +
         'meaningful sentences matter more than hitting the number. Never twist a sentence to add or avoid a word.',
       ask.topic ? `- Topic: ${ask.topic}` : '- Topic: your choice, different from the earlier lessons.', '',
@@ -1398,7 +1407,8 @@
 
   // The request as plain text, for Claude Code or any chat (when this page can't ask Claude itself).
   function lessonRequestText(ask) {
-    return `Create ${ask.count} new ${modeName(ask.mode)} lesson${ask.count > 1 ? 's' : ''} for japanese-practice, ` +
+    const kinds = [ask.jaEn && lessonsOf(ask.jaEn, 'ja-en'), ask.enJa && lessonsOf(ask.enJa, 'en-ja')].filter(Boolean);
+    return `Create ${kinds.join(' and ')} for japanese-practice, ` +
       `${newWordsText(ask.newWords)} each (approximate — natural sentences matter more)` +
       `${ask.topic ? `. Topic: ${ask.topic}` : ''}.`;
   }
@@ -1411,29 +1421,32 @@
     slider.setAttribute('aria-label', 'New words per lesson');
     slider.oninput = () => { ask.newWords = +slider.value; showN(); keep(); };
     showN();
-    const mode = el('select', {},
-      el('option', { value: 'ja-en', textContent: 'Japanese → English (read and translate)' }),
-      el('option', { value: 'en-ja', textContent: 'English → Japanese (write the Japanese)' }));
-    mode.value = ask.mode;
-    mode.onchange = () => { ask.mode = mode.value; keep(); };
-    const count = el('select', {}, ...[1, 2, 3].map(n => el('option', { value: n, textContent: `${n} lesson${n > 1 ? 's' : ''}` })));
-    count.value = String(ask.count);
-    count.onchange = () => { ask.count = +count.value; keep(); };
+    const count = key => {
+      const c = el('select', {}, ...[0, 1, 2, 3, 4, 5].map(n => el('option', { value: n, textContent: n ? `${n} lesson${n > 1 ? 's' : ''}` : 'none' })));
+      c.value = String(ask[key]);
+      c.onchange = () => { ask[key] = +c.value; keep(); };
+      return c;
+    };
     const topic = el('input', { type: 'text', value: ask.topic, placeholder: 'optional, e.g. “at the post office”' });
     topic.oninput = () => { ask.topic = topic.value; keep(); };
     const row = (label, ...kids) => el('label', { className: 'sheet-row' }, el('span', { className: 'sheet-label', textContent: label }), ...kids);
     return el('div', {},
-      row('Type', mode),
+      row('JP → EN', count('jaEn')),
+      el('p', { className: 'sheet-note', textContent: 'Read the Japanese, write the English.' }),
+      row('EN → JP', count('enJa')),
+      el('p', { className: 'sheet-note', textContent: 'Read the English, write the Japanese.' }),
       row('New words', el('span', { className: 'nw' }, slider, out)),
       el('p', { className: 'sheet-note', textContent: 'Per lesson, approximate: sentences that make sense come first, the number second.' }),
-      row('How many', count),
       row('Topic', topic));
   }
 
   function openNewLesson() {
     const ask = lessonAsk();
     const copy = { label: sample ? 'Copy request instead' : 'Copy request for Claude', primary: !sample,
-      run: async () => { await copyText(lessonRequestText(ask), 'Request copied — paste it to Claude.'); sheetMsg($('#status').textContent); } };
+      run: async () => {
+        if (!lessonModes(ask).length) return sheetMsg('Pick at least one lesson.');
+        await copyText(lessonRequestText(ask), 'Request copied — paste it to Claude.'); sheetMsg($('#status').textContent);
+      } };
     openSheet({
       title: 'New lessons',
       help: sample
@@ -1447,22 +1460,25 @@
   }
 
   async function writeLessons(b, ask) {
+    const modes = lessonModes(ask);
+    if (!modes.length) return sheetMsg('Pick at least one lesson.');
     b.disabled = true;
     sheetAbort = new AbortController();
     const made = [];
     const done = () => made.length ? `${made.length} lesson(s) added. ` : '';
     try {
-      for (let k = 1; k <= ask.count; k++) {
-        const of = ask.count > 1 ? ` (${k} of ${ask.count})` : '';
+      for (let k = 1; k <= modes.length; k++) {
+        const mode = modes[k - 1];
+        const of = modes.length > 1 ? ` (${k} of ${modes.length})` : '';
         sheetMsg(`Thinking…${of}`);
-        const l = await sample.json(lessonPrompt(ask, made), {
+        const l = await sample.json(lessonPrompt(ask, mode, made), {
           modelTier: 'complex', cache: false, signal: sheetAbort.signal,
           onText: ({ text }) => sheetMsg(`Writing${of}… ${text.length} characters`),
         });
         if (l && typeof l === 'object') {
           if (typeof l.id !== 'string' || !ID_RE.test(l.id)) l.id = `${today()}-lesson`;
           while (P.data[l.id] || made.some(m => m.id === l.id)) l.id += '-2';
-          if (ask.mode === 'en-ja') l.mode = 'en-ja'; else delete l.mode;
+          if (mode === 'en-ja') l.mode = 'en-ja'; else delete l.mode;
         }
         const errs = lessonErrors(l);
         if (errs.length) {
@@ -1548,6 +1564,22 @@
   menuBtn.onclick = e => { e.stopPropagation(); setMenu(!document.body.classList.contains('menu-open')); };
   $('#menu').addEventListener('click', e => { if (e.target.closest('button') && !e.target.closest('.zoom')) setMenu(false); });
   document.addEventListener('click', e => { if (!e.target.closest('#menu, #menu-btn')) setMenu(false); });
+
+  // Phones: the header slides away once you scroll down; ↑ brings you (and it) back to the top.
+  const phone = matchMedia('(max-width: 720px)');
+  const toTop = $('#to-top');
+  let barHidden = false;
+  const onScroll = () => {
+    const hide = phone.matches && window.scrollY > $('.bar').offsetHeight + 40;
+    if (hide === barHidden) return;
+    barHidden = hide;
+    document.body.classList.toggle('bar-hidden', hide);
+    toTop.hidden = !hide;
+    if (hide) setMenu(false);
+  };
+  window.addEventListener('scroll', onScroll, { passive: true });
+  phone.addEventListener('change', onScroll);
+  toTop.onclick = () => window.scrollTo({ top: 0, behavior: 'smooth' });
 
   // Chrome/Edge on Windows flip a text box to right-to-left on Ctrl + right Shift — the same keys
   // many people use to switch keyboard layout. Every box here is for left-to-right text, so undo it.
