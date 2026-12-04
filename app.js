@@ -230,7 +230,7 @@
       useExtras(db.extras());
       db.onExtras = useExtras;
     }
-    if (db?.gh && location.protocol.startsWith('http')) {
+    if (db?.gh && location.protocol.startsWith('http') && !P.github) {
       try { server = (await fetch('api/ping')).ok; } catch {}
     }
     setSync('connecting…');
@@ -243,7 +243,7 @@
         'Sign in to claude.ai in this browser (and allow its cookies), then reload.');
     }
 
-    if (location.protocol.startsWith('http')) {
+    if (location.protocol.startsWith('http') && !P.github) {
       try { server = (await fetch('api/ping')).ok; } catch {}
     }
     await Promise.all(P.lessons.map(id => loadScript(`lessons/${encodeURIComponent(id)}.js`)));
@@ -269,8 +269,9 @@
     if (!P.lessons.length) {
       lesson = null;
       $('#sentences').replaceChildren(el('p', { className: 'empty',
-        textContent: 'No lessons yet. Ask Claude for new lessons, then use Import… to add them (or New lesson if it is shown).' }));
-      if (db) offerStartData();
+        textContent: P.github && !db ? 'Connect your data with Sync… (at the bottom) to see your lessons.'
+          : 'No lessons yet. Ask Claude for new lessons, then use Import… to add them (or New lesson if it is shown).' }));
+      if (db && !db.gh) offerStartData();
       return;
     }
     const want = [pendingOpen, lesson?.id, prefs.lesson, lastWorked()].find(id => id && P.data[id]);
