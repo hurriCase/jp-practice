@@ -255,12 +255,12 @@ li > .note-done { width: 1.15em; text-align: center; padding-top: .1em; }
 .sheet-form[hidden] { display: none; }
 .sheet-row { display: flex; align-items: center; gap: .6rem 1rem; flex-wrap: wrap; margin: .55rem 0; }
 .sheet-label { min-width: 7rem; font-weight: 600; }
-.sheet-row select, .sheet-row input[type=text] { flex: 1; min-width: 12rem; min-height: 2.4rem; padding: .3rem .6rem;
+.sheet-row select, .sheet-row input[type=text], .sheet-row input[type=number] { flex: 1; min-width: min(12rem, 100%); min-height: 2.4rem; padding: .3rem .6rem;
   background: var(--bg); color: inherit; border: 1px solid var(--line); border-radius: .5rem; font: inherit; }
 .sheet-box .sheet-row input[type=text] { display: inline-block; width: auto; }
-.nw { flex: 1; display: flex; align-items: center; gap: .8rem; min-width: 12rem; }
-.nw input[type=range] { flex: 1; accent-color: var(--accent); }
-.nw-value { min-width: 9rem; font-variant-numeric: tabular-nums; }
+.nw { flex: 1 1 12rem; display: flex; align-items: center; gap: .8rem; min-width: 0; max-width: 100%; }
+.nw input[type=range] { flex: 1 1 0; min-width: 0; width: 0; accent-color: var(--accent); }
+.nw-value { flex: 0 1 auto; min-width: 0; font-variant-numeric: tabular-nums; }
 .sheet-note { margin: -.2rem 0 .4rem; padding-left: 8rem; color: var(--muted); font-size: .9em; }
 @media (max-width: 34rem) { .sheet-note { padding-left: 0; } }
 
@@ -308,7 +308,9 @@ li > .note-done { width: 1.15em; text-align: center; padding-top: .1em; }
   }
   .menu-open .bar-row.menu > button { min-height: 2.75rem; text-align: left; }
   .menu-open .zoom { margin-left: 0; }
-  .menu-open .zoom input { flex: 1; width: auto; }
+  .menu-open .zoom input { flex: 1 1 0; width: 0; min-width: 0; }
+  .menu-open .bar-row.menu > * { min-width: 0; max-width: 100%; }
+  .menu-open .bar-row.menu > button { white-space: normal; }
   /* both lesson pickers share the second row */
   .lesson-pick { flex: 1 1 40%; }
   .lesson-pick select { max-width: 100%; }
@@ -329,3 +331,19 @@ li > .note-done { width: 1.15em; text-align: center; padding-top: .1em; }
 /* a dialog is open: the lesson behind doesn't scroll */
 html.sheet-open, html.sheet-open body { overflow: hidden; }
 .sheet { overscroll-behavior: contain; }
+
+/* New lessons form: two number fields side by side, a remark for Claude */
+.sheet-row input[type=number] { flex: 0 1 6rem; min-width: 0; width: 6rem; text-align: center; }
+.sheet-row textarea.ask-remark { flex: 1 1 100%; min-height: 4.5rem; font: inherit; }
+.sheet-box { overflow-x: hidden; }
+
+/* Phones: the sentence gets the whole width; Romaji / Translation / Phrase sit in a slim row under it */
+@media (max-width: 720px) {
+  .pair-top .jp, .en-task { display: flex; flex-direction: column; }
+  .pair-top .pair-buttons { order: 2; float: none; margin: .15em 0 .1em; justify-content: flex-end; }
+  .pair-top .num { padding-top: .9em; }
+  .en-task .pair-buttons { font-size: .75rem; }
+}
+/* last guard against sideways scrolling on narrow screens */
+html, body { overflow-x: clip; }
+.sheet-hint { color: var(--muted); font-size: .9em; }

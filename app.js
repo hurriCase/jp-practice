@@ -1378,7 +1378,8 @@
   // What the "New lessons" form asks for. Kept in prefs so the form opens as you left it.
   // jaEn / enJa: how many lessons of each type.
   function lessonAsk() {
-    const a = Object.assign({ newWords: 3, jaEn: 1, enJa: 0, topic: '' }, prefs.lessonAsk || {});
+    const a = Object.assign({ newWords: 3, jaEn: 1, enJa: 0, remark: '' }, prefs.lessonAsk || {});
+    delete a.topic;
     if (a.mode) { a.jaEn = a.mode === 'en-ja' ? 0 : a.count || 1; a.enJa = a.mode === 'en-ja' ? a.count || 1 : 0; delete a.mode; delete a.count; }
     return a;
   }
@@ -1400,7 +1401,8 @@
       `- Type: ${modeName(mode)}.${mode === 'en-ja' ? ' Add "mode": "en-ja" and follow the "English → Japanese lessons" rules.' : ''}`,
       `- New words: ${newWordsText(ask.newWords)} (words not in the known list). This is approximate: natural, ` +
         'meaningful sentences matter more than hitting the number. Never twist a sentence to add or avoid a word.',
-      ask.topic ? `- Topic: ${ask.topic}` : '- Topic: your choice, different from the earlier lessons.', '',
+      '- Topic: your choice, different from the earlier lessons.',
+      ...(ask.remark?.trim() ? [`- My wish for these lessons: ${ask.remark.trim()}`] : []), '',
       'Reply with only the lesson JSON object.',
     ].join('\n');
   }
@@ -1410,7 +1412,7 @@
     const kinds = [ask.jaEn && lessonsOf(ask.jaEn, 'ja-en'), ask.enJa && lessonsOf(ask.enJa, 'en-ja')].filter(Boolean);
     return `Create ${kinds.join(' and ')} for japanese-practice, ` +
       `${newWordsText(ask.newWords)} each (approximate — natural sentences matter more)` +
-      `${ask.topic ? `. Topic: ${ask.topic}` : ''}.`;
+      `${ask.remark?.trim() ? `. My wish for these lessons: ${ask.remark.trim()}` : ''}.`;
   }
 
   function newLessonForm(ask) {
@@ -1421,23 +1423,24 @@
     slider.setAttribute('aria-label', 'New words per lesson');
     slider.oninput = () => { ask.newWords = +slider.value; showN(); keep(); };
     showN();
-    const count = key => {
-      const c = el('select', {}, ...[0, 1, 2, 3, 4, 5].map(n => el('option', { value: n, textContent: n ? `${n} lesson${n > 1 ? 's' : ''}` : 'none' })));
-      c.value = String(ask[key]);
-      c.onchange = () => { ask[key] = +c.value; keep(); };
+    const count = (key, label) => {
+      const c = el('input', { type: 'number', min: 0, max: 10, step: 1, value: ask[key], inputMode: 'numeric' });
+      c.setAttribute('aria-label', label);
+      c.oninput = () => { ask[key] = Math.max(0, Math.min(10, Math.round(+c.value) || 0)); keep(); };
+      c.onchange = () => { c.value = ask[key]; };
       return c;
     };
-    const topic = el('input', { type: 'text', value: ask.topic, placeholder: 'optional, e.g. “at the post office”' });
-    topic.oninput = () => { ask.topic = topic.value; keep(); };
+    const remark = el('textarea', { className: 'ask-remark', value: ask.remark, rows: 2,
+      placeholder: 'optional, e.g. use more past tense, or the passive form' });
+    remark.setAttribute('aria-label', 'Remark for Claude');
+    remark.oninput = () => { ask.remark = remark.value; keep(); };
     const row = (label, ...kids) => el('label', { className: 'sheet-row' }, el('span', { className: 'sheet-label', textContent: label }), ...kids);
     return el('div', {},
-      row('JP → EN', count('jaEn')),
-      el('p', { className: 'sheet-note', textContent: 'Read the Japanese, write the English.' }),
-      row('EN → JP', count('enJa')),
-      el('p', { className: 'sheet-note', textContent: 'Read the English, write the Japanese.' }),
+      row('JP → EN', count('jaEn', 'Japanese → English lessons'), el('span', { className: 'sheet-hint', textContent: 'read Japanese, write English' })),
+      row('EN → JP', count('enJa', 'English → Japanese lessons'), el('span', { className: 'sheet-hint', textContent: 'read English, write Japanese' })),
       row('New words', el('span', { className: 'nw' }, slider, out)),
       el('p', { className: 'sheet-note', textContent: 'Per lesson, approximate: sentences that make sense come first, the number second.' }),
-      row('Topic', topic));
+      el('div', { className: 'sheet-row' }, el('span', { className: 'sheet-label', textContent: 'Remark for Claude' }), remark));
   }
 
   function openNewLesson() {
