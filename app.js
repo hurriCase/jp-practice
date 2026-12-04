@@ -29,7 +29,7 @@
     remove(key) { try { localStorage.removeItem(key); } catch {} },
   };
 
-  const prefs = Object.assign({ zoom: 100, lesson: null, showNew: false, allRomaji: false, allTranslation: false },
+  const prefs = Object.assign({ zoom: 100, lesson: null, showNew: false },
     store.get(PREFS_KEY, {}));
   const savePrefs = () => store.set(PREFS_KEY, prefs);
 
@@ -369,7 +369,6 @@
     checkBoxes.length = 0; pairChecks.length = 0; phraseBoxes.length = 0;
     items.forEach((it, i) => main.append(renderItem(it, i)));
     showChecks();
-    applyGlobalToggles();
     refreshMarks();
     renderPhrases();
     rebuildSelect();
@@ -597,18 +596,6 @@
       del.onclick = () => { state.phrases.splice(idx, 1); saveState(); renderPhrases(); };
       box.append(el('div', { className: 'phrase' }, el('div', { className: 'phrase-head' }, label, del), note));
     });
-  }
-
-  function applyGlobalToggles() {
-    let changed = false;
-    for (const [field, pref, btn] of [['romaji', 'allRomaji', '#all-romaji'], ['translation', 'allTranslation', '#all-translation']]) {
-      $(btn).setAttribute('aria-pressed', String(prefs[pref]));
-      document.querySelectorAll('.sentence').forEach((sec, i) => {
-        sec.querySelectorAll('.pair').forEach(pair => setReveal(pair.querySelector(`.toggle-${field}`), pair.querySelector(`.reveal.${field}`), prefs[pref]));
-        if (prefs[pref] && !state.peek[i][field]) { state.peek[i][field] = true; changed = true; }
-      });
-    }
-    if (changed) saveState();
   }
 
   /* ---------- Claude's check ---------- */
@@ -1555,8 +1542,12 @@
   const newBtn = $('#show-new');
   const setShowNew = on => { prefs.showNew = on; savePrefs(); newBtn.setAttribute('aria-pressed', String(on)); document.body.classList.toggle('show-new', on); };
   newBtn.onclick = () => setShowNew(!prefs.showNew);
-  $('#all-romaji').onclick = () => { prefs.allRomaji = !prefs.allRomaji; savePrefs(); lesson && applyGlobalToggles(); };
-  $('#all-translation').onclick = () => { prefs.allTranslation = !prefs.allTranslation; savePrefs(); lesson && applyGlobalToggles(); };
+  // Small screens: the menu (text size, modes, new lessons) folds into ☰.
+  const menuBtn = $('#menu-btn');
+  const setMenu = open => { document.body.classList.toggle('menu-open', open); menuBtn.setAttribute('aria-expanded', String(open)); };
+  menuBtn.onclick = e => { e.stopPropagation(); setMenu(!document.body.classList.contains('menu-open')); };
+  $('#menu').addEventListener('click', e => { if (e.target.closest('button') && !e.target.closest('.zoom')) setMenu(false); });
+  document.addEventListener('click', e => { if (!e.target.closest('#menu, #menu-btn')) setMenu(false); });
 
   // Chrome/Edge on Windows flip a text box to right-to-left on Ctrl + right Shift — the same keys
   // many people use to switch keyboard layout. Every box here is for left-to-right text, so undo it.
@@ -1573,6 +1564,7 @@
   document.addEventListener('keydown', e => {
     // Esc closes the dialog or the word bar from anywhere, even while typing.
     if (e.key === 'Escape' && tipFor) { e.preventDefault(); hideTip(); return; }
+    if (e.key === 'Escape' && document.body.classList.contains('menu-open')) { e.preventDefault(); setMenu(false); return; }
     if (e.key === 'Escape' && phrasePick) { e.preventDefault(); endPhrasePick(); status(''); return; }
     if (e.key === 'Escape' && !$('#sheet').hidden) { e.preventDefault(); closeSheet(); return; }
     if (e.key === 'Escape' && !$('#panel').hidden) { e.preventDefault(); closePanel(); return; }

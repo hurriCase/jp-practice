@@ -1,7 +1,7 @@
 // Offline app shell for the public page (GitHub Pages). Lessons and progress are not here:
 // gh-db.js keeps them in localStorage. Shell files: served from the cache at once, refreshed
 // in the background, so a new version shows on the next visit.
-const CACHE = 'jp-practice-shell-008f56f353';
+const CACHE = 'jp-practice-shell-5571dc791d';
 const SHELL = ['./', 'index.html', 'app.js', 'gh-db.js', 'style.css', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-180.png'];
 

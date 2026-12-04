@@ -20,6 +20,7 @@
   <div class="bar-row">
     <h1>読む練習</h1>
     <span id="sync" class="sync" role="status"></span>
+    <button id="menu-btn" class="menu-btn" type="button" aria-expanded="false" aria-controls="menu" aria-label="Menu">☰</button>
     <label class="lesson-pick">
       <span class="visually-hidden">Lesson to do</span>
       <select id="lesson"></select>
@@ -28,19 +29,17 @@
       <span class="visually-hidden">Completed lesson</span>
       <select id="lesson-done"></select>
     </label>
+  </div>
+  <div id="menu" class="bar-row menu toggles">
+    <button id="mark-mode" type="button" aria-pressed="false" title="While on, clicking a word marks it unknown (M)">Mark unknown mode</button>
+    <button id="show-new" type="button" aria-pressed="false" title="Dot under words you have no note for yet">Hint new words</button>
+    <button id="new-lesson" type="button" class="primary">＋ New lessons</button>
     <div class="zoom" role="group" aria-label="Text size">
       <button id="zoom-out" type="button" aria-label="Smaller text">A−</button>
       <input id="zoom" type="range" min="75" max="400" step="5" aria-label="Text size">
       <output id="zoom-value">100%</output>
       <button id="zoom-in" type="button" aria-label="Larger text">A+</button>
     </div>
-  </div>
-  <div class="bar-row toggles">
-    <button id="all-romaji" type="button" aria-pressed="false">Romaji: all</button>
-    <button id="all-translation" type="button" aria-pressed="false">Translation: all</button>
-    <button id="mark-mode" type="button" aria-pressed="false" title="While on, clicking a word marks it unknown (M)">Mark unknown mode</button>
-    <button id="show-new" type="button" aria-pressed="false" title="Dot under words you have no note for yet">Hint new words</button>
-    <button id="new-lesson" type="button" class="primary">＋ New lessons</button>
   </div>
 </header>
 
