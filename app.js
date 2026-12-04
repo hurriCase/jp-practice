@@ -832,11 +832,13 @@
     if (!box) return;
     box.replaceChildren();
     if (unknown.has(st.base)) box.append(remarkBox(`unknown:${st.base}`, `Remark on unknown ${st.base} (optional)…`));
-    for (const [key, f] of Object.entries(state.forgot)) {
-      if ((f.kind === 'words' && f.name === st.base) || (f.kind === 'kanji' && st.kanji.some(x => x.k === f.name)))
-        box.append(remarkBox(key, `Remark on forgot ${f.name} (optional)…`));
-    }
     box.hidden = !box.childNodes.length;
+    // A forgotten word / kanji gets its remark right under its own line.
+    for (const [key, slot] of Object.entries(active.slots || {})) {
+      const f = state.forgot[key];
+      slot.replaceChildren(...(f ? [remarkBox(key, `Remark on forgot ${f.name} (optional)…`)] : []));
+      slot.hidden = !f;
+    }
   }
 
   function refreshMarks() {
@@ -975,7 +977,8 @@
   /* ---------- panel ---------- */
   function showPanel(w, t) {
     if (active) { active.el.classList.remove('active'); active.remarks.remove(); }
-    active = { el: w, token: t, remarks: el('div', { className: 'panel-remarks', hidden: true }) };
+    active = { el: w, token: t, remarks: el('div', { className: 'panel-remarks', hidden: true }), slots: {} };
+    const slot = key => (active.slots[key] = el('div', { className: 'forgot-remark', hidden: true }));
     w.classList.add('active');
     const body = $('#panel-body');
     body.replaceChildren();
@@ -998,7 +1001,8 @@
       row('My notes', st.word
         ? obsidianLink('words', st.base, el('span', { className: 'ok', textContent: `✓ ${st.base} ↗` }), 'note-link')
         : el('span', { className: 'missing', textContent: `no note for ${st.base}` }),
-        st.word ? forgotButton('words', st.base) : null);
+        st.word ? forgotButton('words', st.base) : null,
+        st.word ? slot(`words:${st.base}`) : null);
     }
     if (st.kanji.length) {
       const list = el('div', { className: 'kanji-list' });
@@ -1015,7 +1019,8 @@
           info2.append(el('span', { className: 'kanji-meaning', textContent: (info.translation || []).join('; ') || '—' }),
             shown ? el('span', { className: 'kanji-reading', lang: 'ja-Latn', textContent: shown }) : '');
         } else info2.append(el('span', { className: 'missing', textContent: 'no note yet' }));
-        list.append(el('div', { className: 'kanji-item' }, chip, info2, ok ? forgotButton('kanji', k) || '' : ''));
+        list.append(el('div', { className: 'kanji-item' }, chip, info2, ok ? forgotButton('kanji', k) || '' : '',
+          ok ? slot(`kanji:${k}`) : ''));
       }
       row('Kanji', list);
     }
@@ -1032,6 +1037,15 @@
       const r = w.getBoundingClientRect();
       if (r.bottom > top - 12) window.scrollBy({ top: r.bottom - top + 24, behavior: 'smooth' });
     });
+  }
+
+  // Swiping or wheeling on the word popup moves neither the popup nor the lesson behind it
+  // (only a popup taller than the screen scrolls, and then only itself).
+  for (const type of ['wheel', 'touchmove']) {
+    $('#panel').addEventListener(type, e => {
+      const p = $('#panel');
+      if (p.scrollHeight <= p.clientHeight + 1) e.preventDefault();
+    }, { passive: false });
   }
 
   // Reserve room under the content so the sheet never hides the last exercise.
