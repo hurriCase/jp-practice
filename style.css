@@ -337,12 +337,14 @@ html.sheet-open, html.sheet-open body { overflow: hidden; }
 .sheet-row textarea.ask-remark { flex: 1 1 100%; min-height: 4.5rem; font: inherit; }
 .sheet-box { overflow-x: hidden; }
 
-/* Phones: the sentence gets the whole width; Romaji / Translation / Phrase sit in a slim row under it */
+/* Phones: number and Romaji / Translation / Phrase share the first row; the sentence starts
+   on the next line and gets the whole width */
 @media (max-width: 720px) {
-  .pair-top .jp, .en-task { display: flex; flex-direction: column; }
-  .pair-top .pair-buttons { order: 2; float: none; margin: .15em 0 .1em; justify-content: flex-end; }
-  .pair-top .num { padding-top: .9em; }
-  .en-task .pair-buttons { font-size: .75rem; }
+  .pair-top { display: block; position: relative; }
+  .pair-top .num { position: absolute; left: 0; top: 0; padding-top: 0; line-height: 2.4rem; }
+  .pair-top .pair-buttons { float: none; display: flex; justify-content: flex-end; margin: 0 0 .3rem;
+    font: .85rem/1.5 system-ui, "Segoe UI", sans-serif; min-height: 2.4rem; align-items: center; }
+  .en-task .pair-buttons { font-size: .85rem; margin-top: 0; }
 }
 /* last guard against sideways scrolling on narrow screens */
 html, body { overflow-x: clip; }
