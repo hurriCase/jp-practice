@@ -1,0 +1,296 @@
+:root {
+  --zoom: 1;
+  --bg: #f7f5ef;
+  --surface: #ffffff;
+  --ink: #1f2522;
+  --muted: #5b665f;
+  --line: #d3d8d0;
+  --accent: #1d5c45;
+  --accent-soft: #dcebe2;
+  --unknown: #c0661a;
+  --unknown-soft: #f7e3cf;
+  --new: #7a5cc2;
+  --focus: #2f6fd6;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #161a18; --surface: #1f2421; --ink: #e8ece9; --muted: #a3ada6; --line: #39413c;
+    --accent: #7fcfa8; --accent-soft: #24392e; --unknown: #f0a15c; --unknown-soft: #42301f;
+    --new: #b9a2f0; --focus: #7fb0ff; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #161a18; --surface: #1f2421; --ink: #e8ece9; --muted: #a3ada6; --line: #39413c;
+  --accent: #7fcfa8; --accent-soft: #24392e; --unknown: #f0a15c; --unknown-soft: #42301f;
+  --new: #b9a2f0; --focus: #7fb0ff; color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html { background: var(--bg); }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font: 16px/1.5 system-ui, "Segoe UI", sans-serif;
+}
+:lang(ja), .ja { font-family: "Yu Gothic UI", "Yu Gothic", "Hiragino Sans", "Meiryo", "Noto Sans JP", sans-serif; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+button, select, input, textarea { font: inherit; color: inherit; }
+button {
+  min-height: 2.5rem; padding: .35rem .8rem; cursor: pointer;
+  background: var(--surface); border: 1px solid var(--line); border-radius: .5rem;
+}
+button:hover { border-color: var(--accent); }
+button[aria-pressed="true"], button[aria-expanded="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--bg); font-weight: 600; }
+button.big { min-height: 3rem; padding: .5rem 1.25rem; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+/* Header */
+.bar {
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--bg);
+  border-bottom: 1px solid var(--line);
+  padding: .5rem max(16px, env(safe-area-inset-right, 0px)) .5rem max(16px, env(safe-area-inset-left, 0px));
+}
+.bar-row { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; }
+.bar-row + .bar-row { margin-top: .4rem; }
+h1 { font-size: 1.15rem; margin: 0 .5rem 0 0; }
+.lesson-pick { min-width: 0; max-width: 100%; }
+.lesson-pick select { min-height: 2.5rem; width: 100%; max-width: min(34rem, 100%); text-overflow: ellipsis; padding: .25rem .5rem; background: var(--surface); border: 1px solid var(--line); border-radius: .5rem; }
+.zoom { display: flex; align-items: center; gap: .4rem; margin-left: auto; }
+.zoom input { width: 9rem; accent-color: var(--accent); }
+.zoom output { min-width: 3.2rem; text-align: center; font-variant-numeric: tabular-nums; }
+.toggles button { font-size: .95rem; }
+
+/* Layout: sentences use the full width; the word panel docks at the bottom */
+.layout {
+  padding: 1rem max(16px, env(safe-area-inset-right, 0px)) 1rem max(16px, env(safe-area-inset-left, 0px));
+  font-size: calc(17px * var(--zoom));
+}
+body.panel-open { padding-bottom: var(--panel-h, 0px); }
+
+/* Sentences */
+.sentence {
+  background: var(--surface); border: 1px solid var(--line); border-radius: .75rem;
+  padding: .9em 1.1em; margin-bottom: 1em;
+}
+.sentence-head { display: flex; flex-wrap: wrap; align-items: center; gap: .5em; font-size: .85em; color: var(--muted); }
+.sentence-head .num { font-weight: 700; margin-right: auto; }
+.sentence-head button { font-size: 1em; min-height: 2.2em; padding: .2em .7em; }
+.jp { font-size: 2.1em; line-height: 1.9; margin: .2em 0 .1em; overflow-wrap: anywhere; }
+.word {
+  cursor: pointer; border-radius: .18em; padding: 0 .02em;
+  transition: background-color .12s;
+}
+.word:hover { background: var(--accent-soft); }
+.word.active { background: var(--accent-soft); outline: 2px solid var(--accent); outline-offset: 1px; }
+.word.unknown { color: var(--unknown); text-decoration: underline 0.09em var(--unknown); text-underline-offset: .2em; }
+.show-new .word.new:not(.unknown) { text-decoration: underline dotted 0.08em var(--new); text-underline-offset: .22em; }
+.reveal { margin: .3em 0; padding: .4em .7em; border-left: 3px solid var(--accent); background: var(--bg); border-radius: 0 .4em .4em 0; }
+.reveal.romaji { font-size: 1.15em; }
+.reveal[hidden] { display: none; }
+.answer { display: block; width: 100%; margin-top: .5em; padding: .5em .7em; min-height: 2.6em;
+  background: var(--bg); border: 1px solid var(--line); border-radius: .5em; resize: vertical; line-height: 1.45; }
+.answer::placeholder { color: var(--muted); }
+
+/* Word panel: fixed sheet over the bottom of the content */
+.panel {
+  position: fixed; left: 16px; right: 16px; bottom: 12px; z-index: 6;
+  max-height: 50vh; overflow: auto;
+  display: flex; flex-wrap: wrap; align-items: center; gap: .8em 2em;
+  background: var(--surface); border: 1px solid var(--accent); border-radius: .75rem;
+  padding: .9em 3em .9em 1.3em; box-shadow: 0 -6px 30px rgb(0 0 0 / .35);
+  font-size: calc(16px * var(--zoom));
+}
+.panel[hidden] { display: none; }
+.panel-close { position: absolute; top: .5em; right: .5em; min-height: 2em; padding: 0 .6em; font-size: 1.1em; }
+#panel-body { flex: 1 1 30em; display: flex; flex-wrap: wrap; align-items: center; gap: .6em 2.5em; }
+.panel .head { min-width: 10em; }
+.panel .surface { font-size: 2.6em; line-height: 1.2; }
+.panel .reading { font-size: 1.25em; color: var(--muted); }
+.panel .meaning { font-size: 1.3em; font-weight: 600; margin-top: .2em; }
+.panel dl { flex: 1 1 18em; margin: 0; display: grid; grid-template-columns: auto 1fr; gap: .3em .8em; }
+.panel dt { color: var(--muted); }
+.panel dd { margin: 0; }
+.panel .kanji-list { display: flex; flex-wrap: wrap; gap: .4em; }
+.panel .chip { display: inline-flex; align-items: baseline; gap: .3em; border: 1px solid var(--line); border-radius: .4em; padding: .1em .45em; }
+.panel .chip .k { font-size: 1.5em; }
+.panel .chip small { color: var(--muted); }
+.ok { color: var(--accent); }
+.missing { color: var(--unknown); }
+.panel #panel-mark { flex: 0 0 auto; min-width: 14em; min-height: 3em; }
+.panel #panel-mark.is-unknown { background: var(--unknown); border-color: var(--unknown); }
+@media (max-width: 600px) {
+  .panel { left: 8px; right: 8px; bottom: 8px; padding-right: 2.5em; }
+  .panel #panel-mark { width: 100%; }
+}
+
+/* Finish */
+.finish { padding: 0 max(16px, env(safe-area-inset-right, 0px)) 4rem max(16px, env(safe-area-inset-left, 0px)); font-size: calc(16px * var(--zoom)); }
+.unknown-summary { margin-bottom: .8em; }
+.unknown-summary .ja { font-size: 1.4em; }
+.finish-row { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; }
+#status { color: var(--muted); }
+.copy-fallback { width: 100%; min-height: 12rem; margin-top: 1rem; }
+.empty { padding: 2rem; color: var(--muted); }
+
+/* Links that open notes in Obsidian */
+.note-link { color: inherit; text-decoration: none; border-radius: .4em; }
+.note-link:hover { background: var(--accent-soft); }
+.note-link > .ok:hover, a.chip:hover .k { text-decoration: underline; }
+a.chip { border-color: var(--accent); }
+
+/* Exercises hold two sentences */
+.jp-line { margin: 0; }
+.jp-line + .jp-line { margin-top: .15em; }
+.word.forgot { box-shadow: inset 0 -.12em var(--new); }
+
+/* Forgot → Again in Anki */
+.kanji-item { display: inline-flex; align-items: center; gap: .3em; }
+.forgot-btn { min-height: 2em; padding: .1em .6em; font-size: .85em; margin-left: .5em; }
+.kanji-item .forgot-btn { margin-left: 0; }
+.forgot-btn:disabled { opacity: .7; cursor: default; color: var(--new); border-color: var(--new); }
+.unknown-summary > div + div { margin-top: .3em; }
+
+/* Sync badge, import/export row */
+.sync { color: var(--muted); font-size: .85rem; white-space: nowrap; }
+.finish-row.more { margin-top: .75rem; }
+.finish-row.more button { font-size: .95rem; }
+button.danger { background: var(--unknown); border-color: var(--unknown); color: var(--bg); font-weight: 600; }
+
+/* In-page dialog (import, export, new lesson) */
+.sheet { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center;
+  padding: 16px; background: rgb(0 0 0 / .45); }
+.sheet[hidden] { display: none; }
+.sheet-box { width: min(46rem, 100%); max-height: 100%; overflow: auto; background: var(--surface);
+  border: 1px solid var(--line); border-radius: .75rem; padding: 1rem 1.2rem; }
+.sheet-box h2 { margin: 0 0 .3rem; font-size: 1.2rem; }
+.sheet-help { margin: 0 0 .6rem; color: var(--muted); }
+.sheet-box textarea, .sheet-box input[type=text] { display: block; width: 100%; padding: .5rem .7rem;
+  background: var(--bg); border: 1px solid var(--line); border-radius: .5rem; }
+.sheet-box textarea { min-height: 14rem; font: .85rem/1.4 ui-monospace, Consolas, monospace; }
+.sheet-box textarea[hidden], .sheet-box input[hidden] { display: none; }
+.sheet-box input[type=file] { margin-top: .6rem; }
+.sheet-msg { white-space: pre-line; color: var(--unknown); min-height: 1.2em; margin: .6rem 0; }
+
+/* Claude's check */
+.check { margin-top: .6em; padding: .5em .8em; border-left: 3px solid var(--unknown); background: var(--unknown-soft); border-radius: 0 .5em .5em 0; }
+.check.ok { border-left-color: var(--accent); background: var(--accent-soft); }
+.check[hidden], .review-summary[hidden] { display: none; }
+.check-head { font-weight: 600; margin: 0; }
+.check-list { margin: .3em 0 0; padding-left: 2em; }
+.check-list li + li { margin-top: .25em; }
+.check-better { margin: .4em 0 0; }
+.check-stale { margin: .3em 0 0; color: var(--muted); font-style: italic; }
+.review-summary { margin-bottom: 1em; padding: .8em 1em; background: var(--surface); border: 1px solid var(--line); border-radius: .75rem; }
+.review-summary h2 { margin: 0 0 .3em; font-size: 1.1em; }
+.review-summary p { margin: .3em 0; }
+.muted { color: var(--muted); }
+.answer-romaji { font-style: italic; }
+.answer + .answer { margin-top: .35em; }
+.check-mine { font-style: italic; }
+.check-label { font-style: normal; color: var(--muted); }
+mark.wrong { background: none; color: var(--unknown); font-weight: 700; text-decoration: underline 0.08em; text-underline-offset: .15em; }
+.check-why { margin-top: .15em; }
+mark.wrong.has-note { cursor: help; text-decoration-style: dotted; }
+mark.wrong.has-note:hover, mark.wrong.has-note:focus { background: var(--unknown-soft); outline: none; }
+.tip { position: fixed; z-index: 30; max-width: min(24rem, calc(100vw - 16px)); padding: .5em .7em;
+  background: var(--surface); color: var(--ink); border: 1px solid var(--unknown); border-radius: .5em;
+  box-shadow: 0 6px 24px rgb(0 0 0 / .3); font: calc(15px * var(--zoom))/1.45 system-ui, "Segoe UI", sans-serif; pointer-events: none; }
+.tip[hidden] { display: none; }
+
+/* Each sentence has its own romaji + translation boxes right under it */
+.pair + .pair { margin-top: 1.1em; padding-top: .8em; border-top: 1px dashed var(--line); }
+.pair .jp { margin-bottom: .2em; }
+.pair .answer { margin-top: .3em; min-height: 2.3em; padding: .4em .7em; resize: none; }
+.pair .answer + .answer { margin-top: .25em; }
+
+/* Remarks: a checkbox in front of each to ask for a note, then an optional text for Claude */
+.check-list { list-style: none; padding-left: 0; }
+.check-list li { display: flex; gap: .5em; align-items: flex-start; }
+.check-body { flex: 1; min-width: 0; }
+.note-pick { display: inline-flex; align-items: center; padding-top: .2em; cursor: pointer; }
+.note-pick input { width: 1.15em; height: 1.15em; margin: 0; accent-color: var(--accent); cursor: pointer; }
+.note-done { color: var(--accent); font-size: .9em; }
+li > .note-done { width: 1.15em; text-align: center; padding-top: .1em; }
+.check-body .note-done { color: var(--muted); }
+.note-extra { margin-top: .35em; font-size: .9em; min-height: 2.1em; padding: .35em .6em; resize: none; }
+.note-extra[hidden] { display: none; }
+.pair-check { margin-top: .5em; }
+#review-summary .check-list { list-style: decimal; padding-left: 2em; }
+#review-summary .check-list li { display: list-item; }
+.tip.pinned { pointer-events: auto; user-select: text; }
+.tip-copied { color: var(--accent); font-size: .85em; white-space: nowrap; }
+
+/* Each sentence: number, text and its Romaji / Translation buttons on the first row
+   (the buttons float right, so the following lines of text use the full width) */
+.pair-top { display: flex; align-items: flex-start; gap: .6em; }
+.pair-top .num { font-size: .85em; font-weight: 700; color: var(--muted); min-width: 1.4em; padding-top: 1.35em; }
+.pair-top .jp { flex: 1; min-width: 0; margin-top: 0; }
+.pair-buttons { float: right; display: flex; gap: .4em; margin: .55em 0 0 .6em; font: .405em/1.5 system-ui, "Segoe UI", sans-serif; }
+.pair-buttons button { font-size: 1em; min-height: 2.2em; padding: .2em .7em; }
+
+/* Every sentence is its own card, so the space between sentences is the same everywhere
+   (not only between exercises). The exercise is just a group around them. */
+.sentence { background: none; border: 0; border-radius: 0; padding: 0; margin-bottom: 0; }
+.sentence .pair, .sentence > .check:not([hidden]) {
+  background: var(--surface); border: 1px solid var(--line); border-radius: .75rem;
+  padding: .9em 1.1em; margin-bottom: 1em;
+}
+.pair + .pair { margin-top: 0; padding-top: .9em; border-top: 1px solid var(--line); }
+
+/* English → Japanese lessons: the English is the task, the Japanese is a hidden answer. */
+.en-task { flex: 1; min-width: 0; }
+.en-line { margin: .1em 0 .3em; font-size: 1.45em; line-height: 1.5; }
+.en-task .pair-buttons { font-size: .8rem; margin-top: .3em; }
+.reveal-jp { font-size: 2.1em; line-height: 1.9; overflow-wrap: anywhere; }
+.answer-ja { font-size: 1.4em; font-family: "Yu Gothic", "Meiryo", "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif; }
+
+/* Two lesson lists: to do and completed. The list holding the open lesson is highlighted. */
+.lesson-pick select.current { border-color: var(--accent); }
+.lesson-pick select:not(.current) { color: var(--muted); }
+.lesson-done select { max-width: min(20rem, 100%); }
+
+/* "New lessons" form */
+.sheet-form[hidden] { display: none; }
+.sheet-row { display: flex; align-items: center; gap: .6rem 1rem; flex-wrap: wrap; margin: .55rem 0; }
+.sheet-label { min-width: 7rem; font-weight: 600; }
+.sheet-row select, .sheet-row input[type=text] { flex: 1; min-width: 12rem; min-height: 2.4rem; padding: .3rem .6rem;
+  background: var(--bg); color: inherit; border: 1px solid var(--line); border-radius: .5rem; font: inherit; }
+.sheet-box .sheet-row input[type=text] { display: inline-block; width: auto; }
+.nw { flex: 1; display: flex; align-items: center; gap: .8rem; min-width: 12rem; }
+.nw input[type=range] { flex: 1; accent-color: var(--accent); }
+.nw-value { min-width: 9rem; font-variant-numeric: tabular-nums; }
+.sheet-note { margin: -.2rem 0 .4rem; padding-left: 8rem; color: var(--muted); font-size: .9em; }
+@media (max-width: 34rem) { .sheet-note { padding-left: 0; } }
+
+/* Word panel: one line per kanji with all its meanings and its reading in this word. */
+.panel .kanji-list { flex-direction: column; flex-wrap: nowrap; gap: .35em; }
+.kanji-item { display: flex; align-items: center; gap: .6em; }
+.kanji-info { display: flex; flex-direction: column; line-height: 1.3; min-width: 0; }
+.kanji-meaning { font-weight: 600; }
+.kanji-reading { color: var(--muted); font-size: .9em; }
+
+/* Forgot: undo while Again has not reached Anki */
+.forgot-btn.undo { color: var(--unknown); border-color: var(--unknown); }
+
+/* Remarks on unknown / forgotten words (in the word panel) */
+.panel-remarks { display: grid; gap: .35em; margin: .4em 0 .6em; }
+.panel-remarks[hidden] { display: none; }
+.word-remark, .phrase-note { font-size: .9em; min-height: 2.1em; padding: .35em .6em; resize: none; }
+
+/* English → Japanese: English words that open the word panel */
+.en-word { border-radius: .2em; cursor: pointer; text-decoration: underline dotted 0.06em var(--muted); text-underline-offset: .2em; }
+
+/* Phrases marked for a retry */
+.pair-buttons .phrase-btn.picking { background: var(--unknown-soft); border-color: var(--unknown); color: var(--unknown); }
+.picking-phrase .word { cursor: crosshair; }
+.word.phrase-start { outline: 2px dashed var(--unknown); outline-offset: 1px; }
+.word.in-phrase { background: var(--unknown-soft); }
+.phrases { display: grid; gap: .4em; margin: .3em 0 .5em; }
+.phrases[hidden] { display: none; }
+.phrase { border-left: 3px solid var(--unknown); padding: .2em 0 .2em .6em; }
+.phrase-head { display: flex; align-items: center; gap: .5em; }
+.phrase-text { font-size: 1.05em; }
+.phrase-del { min-height: 1.8em; padding: 0 .55em; margin-left: auto; }
+.phrase-note { margin-top: .3em; width: 100%; }

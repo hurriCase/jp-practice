@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Japanese Reading Practice</title>
+<link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="theme-color" content="#1d5c45">
+<script>
+  // Registry the data files fill in. Lesson files call PRACTICE.addLesson({...}).
+  window.PRACTICE = { lessons: [], data: {}, vocab: { words: {}, kanji: {}, grammar: [] },
+    addLesson(lesson) { this.data[lesson.id] = lesson; },
+    github: { repo: "hurriCase/jp-practice-data" } };
+</script>
+</head>
+<body>
+<header class="bar">
+  <div class="bar-row">
+    <h1>読む練習</h1>
+    <span id="sync" class="sync" role="status"></span>
+    <label class="lesson-pick">
+      <span class="visually-hidden">Lesson to do</span>
+      <select id="lesson"></select>
+    </label>
+    <label class="lesson-pick lesson-done">
+      <span class="visually-hidden">Completed lesson</span>
+      <select id="lesson-done"></select>
+    </label>
+    <div class="zoom" role="group" aria-label="Text size">
+      <button id="zoom-out" type="button" aria-label="Smaller text">A−</button>
+      <input id="zoom" type="range" min="75" max="400" step="5" aria-label="Text size">
+      <output id="zoom-value">100%</output>
+      <button id="zoom-in" type="button" aria-label="Larger text">A+</button>
+    </div>
+  </div>
+  <div class="bar-row toggles">
+    <button id="all-romaji" type="button" aria-pressed="false">Romaji: all</button>
+    <button id="all-translation" type="button" aria-pressed="false">Translation: all</button>
+    <button id="mark-mode" type="button" aria-pressed="false" title="While on, clicking a word marks it unknown (M)">Mark unknown mode</button>
+    <button id="show-new" type="button" aria-pressed="false" title="Dot under words you have no note for yet">Hint new words</button>
+    <button id="new-lesson" type="button" class="primary">＋ New lessons</button>
+  </div>
+</header>
+
+<div class="layout">
+  <main id="sentences" aria-live="polite"></main>
+
+  <aside id="panel" class="panel" aria-label="Word details" hidden>
+    <button id="panel-close" class="panel-close" type="button" aria-label="Close word details">×</button>
+    <div id="panel-body"></div>
+    <button id="panel-mark" type="button" class="primary"></button>
+  </aside>
+</div>
+
+<footer class="finish">
+  <section id="review-summary" class="review-summary" hidden></section>
+  <div id="unknown-summary" class="unknown-summary"></div>
+  <div class="finish-row">
+    <button id="copy" type="button" class="primary big">Copy for Claude</button>
+    <button id="reset" type="button">Reset this lesson</button>
+    <span id="status" role="status"></span>
+  </div>
+  <div class="finish-row more">
+    <button id="import" type="button">Import…</button>
+    <button id="export" type="button">Export progress</button>
+    <button id="sync-settings" type="button">Sync…</button>
+  </div>
+  <textarea id="copy-fallback" class="copy-fallback" readonly hidden aria-label="Text to copy"></textarea>
+</footer>
+
+<div id="sheet" class="sheet" hidden>
+  <div class="sheet-box" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+    <h2 id="sheet-title"></h2>
+    <p id="sheet-help" class="sheet-help"></p>
+    <div id="sheet-form" class="sheet-form" hidden></div>
+    <input id="sheet-input" type="text" hidden>
+    <textarea id="sheet-text" spellcheck="false" aria-label="Text"></textarea>
+    <input id="sheet-file" type="file" accept=".json,.js,.txt,application/json" hidden>
+    <p id="sheet-msg" class="sheet-msg" role="status"></p>
+    <div id="sheet-actions" class="finish-row"></div>
+  </div>
+</div>
+
+<script src="gh-db.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
