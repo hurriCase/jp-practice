@@ -13,8 +13,10 @@
   const PENDING = 'jp-gh:pending';                  // {path: true} = local change not pushed yet
   const COLLECTIONS = ['lessons', 'progress', 'reviews'];
   const EXTRAS = ['data/vocab.json', 'data/lesson-rules.json'];
-  const PUSH_DELAY = 4000;
-  const REFRESH_EVERY = 60000;
+  // Changes are sent (one commit per changed file) 2 minutes after the last edit, or at once when
+  // the page is hidden or closed; they wait in localStorage meanwhile, so nothing is lost.
+  const PUSH_DELAY = 120000;
+  const REFRESH_EVERY = 300000;
 
   const ls = {
     get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
@@ -94,11 +96,11 @@
     }
 
     // Pull: compare the repo's file list with the cache, download what changed, then push local changes.
-    function refresh() {
+    function refresh(quiet = refreshedOnce) {
       if (refreshing) return refreshing;
       refreshing = (async () => {
         if (!navigator.onLine) { onStatus('offline — saved on this device'); return; }
-        onStatus('syncing…');
+        if (!quiet) onStatus('syncing…');
         const r = await call(`${api}/git/trees/${encodeURIComponent(branch)}?recursive=1`);
         if (r.status === 404 || r.status === 409) throw Object.assign(new Error(`repo ${repo} not found or empty (check the name and the token's repository access)`), { code: 'not_found' });
         if (!r.ok) throw new Error(`GitHub answered ${r.status}`);
@@ -121,8 +123,8 @@
         const first = !refreshedOnce;
         refreshedOnce = true;
         for (const col of COLLECTIONS) if (first || changed.has(col)) emit(col, false);
-        await push();
-        onStatus(Object.keys(pending).length ? 'not all saved yet' : 'synced');
+        if (Object.keys(pending).length && !pushTimer) await push();
+        if (!Object.keys(pending).length) onStatus('synced');
       })().catch(e => {
         onStatus(e.code === 'unauthenticated' || e.code === 'not_found' ? e.message : `sync failed (${e.message}) — saved on this device`, true);
         // Still let the page start from what is cached.
@@ -133,7 +135,7 @@
 
     // Push every queued change, one file at a time. Our version wins if the file moved on.
     function push() {
-      clearTimeout(pushTimer);
+      clearTimeout(pushTimer); pushTimer = null;
       if (pushing) return pushing.then(() => Object.keys(pending).length && push());
       pushing = (async () => {
         if (!navigator.onLine) return;
@@ -167,7 +169,7 @@
         .finally(() => { pushing = null; if (!Object.keys(pending).length) onStatus('synced'); });
       return pushing;
     }
-    const schedulePush = () => { clearTimeout(pushTimer); onStatus('saving…'); pushTimer = setTimeout(push, PUSH_DELAY); };
+    const schedulePush = () => { clearTimeout(pushTimer); onStatus('saved here'); pushTimer = setTimeout(push, PUSH_DELAY); };
 
     function write(path, data) {
       const text = data == null ? null : JSON.stringify(data);

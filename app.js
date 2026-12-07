@@ -135,7 +135,7 @@
   function scheduleWrite(id) {
     if (save.id && save.id !== id) flushWrite();
     save.id = id; save.dirty = true;
-    setSync('saving…');
+    if (!db.gh) setSync('saving…');      // GitHub sync reports its own state
     clearTimeout(save.timer);
     save.timer = setTimeout(flushWrite, 800);
   }
@@ -147,7 +147,7 @@
     save.dirty = false;
     remote[id] = body;
     save.chain = save.chain.then(() => db.doc(`progress/${id}`).set(body)).then(
-      () => { if (!save.dirty) setSync('synced'); },
+      () => { if (!save.dirty && !db.gh) setSync('synced'); },
       e => { setSync('not saved'); status(`Could not save (${e.code || e.message}). Your text is still here; keep the page open and try again.`); });
     return save.chain;
   }
@@ -1278,7 +1278,7 @@
           window.GHDB.configure({ repo: r, token: tk, branch: 'main' });
           location.reload();
         } },
-        ...(connected ? [{ label: 'Sync now', run: async () => { await db.refresh(); sheetMsg(`${db.pendingCount()} change(s) waiting.`); } },
+        ...(connected ? [{ label: 'Sync now', run: async () => { await db.push(); await db.refresh(false); sheetMsg(`${db.pendingCount()} change(s) waiting.`); } },
           { label: 'Disconnect this device', run: b => {
             if (!b.dataset.confirm) { b.dataset.confirm = '1'; b.textContent = db.pendingCount() ? `Unsent changes will be lost — click again` : 'Click again to disconnect'; return; }
             window.GHDB.forget(); location.reload();

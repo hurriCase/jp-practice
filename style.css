@@ -153,7 +153,7 @@ a.chip { border-color: var(--accent); }
 .unknown-summary > div + div { margin-top: .3em; }
 
 /* Sync badge, import/export row */
-.sync { color: var(--muted); font-size: .85rem; white-space: nowrap; }
+.sync { color: var(--muted); font-size: .85rem; white-space: nowrap; display: inline-block; width: 8em; overflow: hidden; text-overflow: ellipsis; }
 .finish-row.more { margin-top: .75rem; }
 .finish-row.more button { font-size: .95rem; }
 button.danger { background: var(--unknown); border-color: var(--unknown); color: var(--bg); font-weight: 600; }
