@@ -60,6 +60,21 @@
   const keyOf = t => t.b || t.s;
   // "en-ja" lessons are reversed: the English is the task, the Japanese is the hidden answer.
   const enJa = l => l?.mode === 'en-ja';
+  const partMode = l => l?.mode === 'particles';
+  // Particle drill: every particle token is a blank the learner types (kana or romaji).
+  const isBlank = t => t && typeof t === 'object' && t.pos === 'particle';
+  const PART_RO = { 'は': ['wa', 'ha'], 'を': ['o', 'wo'], 'へ': ['e', 'he'] };
+  const kata2hira = x => x.replace(/[\u30a1-\u30f6]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60));
+  function blankOk(t, typed) {
+    const v = kata2hira(String(typed || '').trim().toLowerCase().replace(/[\s。、.,]/g, ''));
+    if (!v) return null;
+    for (const a of [t.s, ...(t.alt || [])]) {
+      if (v === a) return true;
+      const ro = PART_RO[a] || (a === t.s ? [t.ro.toLowerCase().replace(/\s/g, '')] : []);
+      if (ro.includes(v)) return true;
+    }
+    return false;
+  }
   const isKanji = c => /[一-鿿々]/.test(c);
   const kanjiOf = text => [...new Set([...text].filter(isKanji))];
   const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
@@ -106,7 +121,7 @@
 
   function loadState(l) {
     const raw = rawState(l.id);
-    const st = Object.assign({ reading: {}, answers: {}, unknown: [], peek: {}, forgot: {}, remarks: {}, phrases: [], hints: {} }, raw);
+    const st = Object.assign({ reading: {}, answers: {}, unknown: [], peek: {}, forgot: {}, remarks: {}, phrases: [], hints: {}, blanks: {}, misses: {} }, raw);
     if (raw.answers && raw.v !== STATE_VERSION) {
       // Old per-sentence state: merge each pair of sentences into one exercise.
       const n = l.perItem || 2, answers = {}, peek = {};
@@ -168,6 +183,13 @@
     its.forEach((it, i) => {
       const n = it.sentences.length;
       total += n;
+      if (partMode(l)) {
+        it.sentences.forEach(s => {
+          const gi = l.sentences.indexOf(s);
+          if (s.tokens.every((t, ti) => !isBlank(t) || String(st.blanks?.[`${gi}:${ti}`] || '').trim())) done++;
+        });
+        return;
+      }
       const lines = String(st.answers?.[i] || '').split('\n').filter(x => x.trim()).length;
       done += Math.min(lines, n);
     });
@@ -176,7 +198,7 @@
 
   function optionLabel(id) {
     const l = P.data[id], { done, total } = progress(id);
-    return `${done === total ? '✓ ' : ''}${enJa(l) ? 'EN→JP · ' : ''}${l.title} · ${done}/${total}${P.reviews[id] ? ' · checked' : ''} · ${l.created}`;
+    return `${done === total ? '✓ ' : ''}${enJa(l) ? 'EN→JP · ' : partMode(l) ? 'Particles · ' : ''}${l.title} · ${done}/${total}${P.reviews[id] ? ' · checked' : ''} · ${l.created}`;
   }
   function updateOption(id) {
     const opt = [...$('#lesson').options, ...$('#lesson-done').options].find(o => o.value === id);
@@ -452,6 +474,17 @@
         return el('div', { className: 'pair' }, top, ph, ro, ans,
           field('answers', k, 'Your Japanese (kana, kanji or romaji)…', 'Your Japanese', 'ja'), pc);
       }
+      if (partMode(lesson)) {
+        // The English is shown as the meaning; particles are blanks; "Answers" shows the full sentence.
+        const pline = el('p', { className: 'jp-line' });
+        s.tokens.forEach((t, ti) => pline.append(typeof t === 'string' ? t : isBlank(t) ? blankBox(t, gi, ti) : wordSpan(t, t.s, gi, ti)));
+        const full = el('div', { className: 'reveal translation reveal-jp', lang: 'ja', hidden: true }, line);
+        const top = el('div', { className: 'pair-top' },
+          el('span', { className: 'num', textContent: `${gi + 1}` }),
+          el('div', { className: 'jp', lang: 'ja' },
+            el('div', { className: 'pair-buttons', lang: 'en' }, toggle('Answers', [full, ro], 'translation'), phraseBtn), pline));
+        return el('div', { className: 'pair' }, top, el('p', { className: 'en-meaning', textContent: s.translation }), ph, full, ro, pc);
+      }
       const tr = el('p', { className: 'reveal translation', textContent: s.translation, hidden: true });
       // Number, sentence and its own Romaji / Translation buttons share the first row.
       const top = el('div', { className: 'pair-top' },
@@ -465,6 +498,41 @@
 
     const check = checkBoxes[i] = el('div', { className: 'check', hidden: true });
     return el('section', { className: 'sentence' }, ...pairs, check);
+  }
+
+  // One particle blank. Checked on Enter / leaving the box; a wrong try is remembered.
+  function blankBox(t, gi, ti) {
+    const k = `${gi}:${ti}`;
+    const box = el('input', { type: 'text', className: 'blank', value: state.blanks[k] || '', autocomplete: 'off', spellcheck: false });
+    box.lang = 'ja';
+    box.setAttribute('autocapitalize', 'off');
+    box.setAttribute('aria-label', `Particle, sentence ${gi + 1}`);
+    const size = () => { box.style.width = Math.max(1.6, [...(box.value || '')].length * 1.05 + .6) + 'em'; };
+    const mark = () => {
+      const ok = blankOk(t, box.value);
+      box.classList.toggle('right', ok === true);
+      box.classList.toggle('wrong', ok === false);
+      if (ok === false) {
+        const m = state.misses[k] || (state.misses[k] = []);
+        const v = box.value.trim();
+        if (!m.includes(v)) { m.push(v); saveState(); }
+      }
+    };
+    box.addEventListener('input', () => {
+      state.blanks[k] = box.value; size();
+      box.classList.remove('right', 'wrong');
+      saveState(); status('');
+    });
+    box.addEventListener('keydown', e => {
+      if (e.key !== 'Enter' || e.isComposing) return;
+      e.preventDefault(); mark();
+      const all = [...document.querySelectorAll('input.blank')];
+      all[all.indexOf(box) + 1]?.focus();
+    });
+    box.addEventListener('blur', () => { mark(); if (db) flushWrite(); });
+    size();
+    if (box.value) requestAnimationFrame(mark);
+    return box;
   }
 
   function setReveal(button, panels, open) {
@@ -520,20 +588,14 @@
   /* ---------- phrases to retry ---------- */
   // "Phrase" → tap the first and the last word; Claude later writes a new sentence around it.
   function startPhrase(gi, btn) {
-    if (phrasePick && phrasePick.gi === gi) {   // the button again: whole sentence, or the one word picked
-      const p = phrasePick;
-      endPhrasePick();
-      if (p.start == null) addPhrase(gi, 0, lesson.sentences[gi].tokens.length - 1, enJa(lesson) ? lesson.sentences[gi].translation : null);
-      else addPhrase(gi, p.start, p.start, p.startEl.classList.contains('en-word') ? p.startEl.textContent : null);
-      return;
-    }
+    if (phrasePick && phrasePick.gi === gi) { endPhrasePick(); status('Phrase cancelled.'); return; }   // the button again: cancel
     endPhrasePick();
     closePanel();
     phrasePick = { gi, btn, start: null, startEl: null };
     btn.textContent = 'Tap first word…';
     btn.classList.add('picking');
     document.body.classList.add('picking-phrase');
-    status('Tap the first and then the last word of the phrase. Press Phrase again for the whole sentence, Esc to cancel.');
+    status('Tap the first and then the last word of the phrase (the same word twice for one word). Press Phrase again or Esc to cancel.');
   }
   function endPhrasePick() {
     if (!phrasePick) return;
@@ -1072,6 +1134,7 @@
   function reviewText() {
     const out = [`# Japanese practice review — lesson ${lesson.id}`, `(${lesson.title})`, ''];
     if (enJa(lesson)) out.splice(2, 0, 'Mode: English → Japanese (I wrote the Japanese; JP is the answer key)');
+    if (partMode(lesson)) out.splice(2, 0, 'Mode: Particles (I typed each missing particle: [key] mine ✓/✗, and wrong first tries)');
     items.forEach((it, i) => {
       const p = state.peek[i] || {};
       if (enJa(lesson)) {
@@ -1081,6 +1144,21 @@
         const looked = state.hints?.[i] || [];
         if (looked.length) out.push(`Looked up: ${looked.join(', ')}`);
         out.push('');
+        return;
+      }
+      if (partMode(lesson)) {
+        out.push(`## Exercise ${i + 1}`, `JP: ${jpText(it.tokens)}`, `EN: ${it.sentences.map(s => s.translation).join(' ')}`);
+        it.sentences.forEach(s => {
+          const gi = lesson.sentences.indexOf(s);
+          s.tokens.forEach((t, ti) => {
+            if (!isBlank(t)) return;
+            const k = `${gi}:${ti}`, mine = String(state.blanks[k] || '').trim(), ok = blankOk(t, mine);
+            const before = s.tokens.slice(Math.max(0, ti - 2), ti).map(x => typeof x === 'string' ? x : x.s).join('');
+            const misses = (state.misses[k] || []).filter(m => m !== mine);
+            out.push(`- …${before}[${t.s}${t.alt ? '/' + t.alt.join('/') : ''}] mine: ${mine || '(blank)'} ${ok ? '✓' : '✗'}${misses.length ? ` (first tried: ${misses.join(', ')})` : ''}`);
+          });
+        });
+        out.push(`Peeked: ${p.translation ? 'answers' : 'nothing'}`, '');
         return;
       }
       const peeked = [p.romaji && 'romaji', p.translation && 'translation'].filter(Boolean).join(', ') || 'nothing';

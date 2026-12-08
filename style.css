@@ -353,3 +353,11 @@ html.sheet-open, html.sheet-open body { overflow: hidden; }
 /* last guard against sideways scrolling on narrow screens */
 html, body { overflow-x: clip; }
 .sheet-hint { color: var(--muted); font-size: .9em; }
+
+/* Particle drill: blanks typed inline in the Japanese line. */
+.blank { font: inherit; font-size: .9em; text-align: center; margin: 0 .08em; padding: 0 .1em; min-width: 1.6em;
+  border: none; border-bottom: 2px solid currentColor; background: transparent; color: inherit; border-radius: 0; }
+.blank:focus { outline: 2px solid #1d5c45; outline-offset: 1px; }
+.blank.right { border-bottom-color: #2e8b57; background: rgba(46, 139, 87, .14); }
+.blank.wrong { border-bottom-color: #c0392b; background: rgba(192, 57, 43, .14); }
+.en-meaning { margin: .2em 0 .4em 2.2rem; opacity: .75; font-size: 1rem; }
