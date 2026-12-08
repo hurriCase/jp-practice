@@ -60,9 +60,11 @@
   const keyOf = t => t.b || t.s;
   // "en-ja" lessons are reversed: the English is the task, the Japanese is the hidden answer.
   const enJa = l => l?.mode === 'en-ja';
-  const partMode = l => l?.mode === 'particles';
+  const partMode = l => l?.mode === 'particles' || l?.mode === 'fill';
+  const fillMode = l => l?.mode === 'fill';
   // Particle drill: every particle token is a blank the learner types (kana or romaji).
-  const isBlank = t => t && typeof t === 'object' && t.pos === 'particle';
+  // Particle lessons blank every particle; fill lessons blank the tokens marked "blank": true.
+  const isBlank = (t, l) => t && typeof t === 'object' && (fillMode(l) ? t.blank === true : t.pos === 'particle');
   const PART_RO = { 'は': ['wa', 'ha'], 'を': ['o', 'wo'], 'へ': ['e', 'he'] };
   const kata2hira = x => x.replace(/[\u30a1-\u30f6]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60));
   function blankOk(t, typed) {
@@ -186,7 +188,7 @@
       if (partMode(l)) {
         it.sentences.forEach(s => {
           const gi = l.sentences.indexOf(s);
-          if (s.tokens.every((t, ti) => !isBlank(t) || String(st.blanks?.[`${gi}:${ti}`] || '').trim())) done++;
+          if (s.tokens.every((t, ti) => !isBlank(t, l) || String(st.blanks?.[`${gi}:${ti}`] || '').trim())) done++;
         });
         return;
       }
@@ -198,7 +200,7 @@
 
   function optionLabel(id) {
     const l = P.data[id], { done, total } = progress(id);
-    return `${done === total ? '✓ ' : ''}${enJa(l) ? 'EN→JP · ' : partMode(l) ? 'Particles · ' : ''}${l.title} · ${done}/${total}${P.reviews[id] ? ' · checked' : ''} · ${l.created}`;
+    return `${done === total ? '✓ ' : ''}${enJa(l) ? 'EN→JP · ' : fillMode(l) ? 'Fill-in · ' : partMode(l) ? 'Particles · ' : ''}${l.title} · ${done}/${total}${P.reviews[id] ? ' · checked' : ''} · ${l.created}`;
   }
   function updateOption(id) {
     const opt = [...$('#lesson').options, ...$('#lesson-done').options].find(o => o.value === id);
@@ -477,7 +479,7 @@
       if (partMode(lesson)) {
         // The English is shown as the meaning; particles are blanks; "Answers" shows the full sentence.
         const pline = el('p', { className: 'jp-line' });
-        s.tokens.forEach((t, ti) => pline.append(typeof t === 'string' ? t : isBlank(t) ? blankBox(t, gi, ti) : wordSpan(t, t.s, gi, ti)));
+        s.tokens.forEach((t, ti) => pline.append(typeof t === 'string' ? t : isBlank(t, lesson) ? blankBox(t, gi, ti) : wordSpan(t, t.s, gi, ti)));
         const full = el('div', { className: 'reveal translation reveal-jp', lang: 'ja', hidden: true }, line);
         const top = el('div', { className: 'pair-top' },
           el('span', { className: 'num', textContent: `${gi + 1}` }),
@@ -506,7 +508,7 @@
     const box = el('input', { type: 'text', className: 'blank', value: state.blanks[k] || '', autocomplete: 'off', spellcheck: false });
     box.lang = 'ja';
     box.setAttribute('autocapitalize', 'off');
-    box.setAttribute('aria-label', `Particle, sentence ${gi + 1}`);
+    box.setAttribute('aria-label', `Blank, sentence ${gi + 1}`);
     const size = () => { box.style.width = Math.max(1.6, [...(box.value || '')].length * 1.05 + .6) + 'em'; };
     const mark = () => {
       const ok = blankOk(t, box.value);
@@ -1134,7 +1136,7 @@
   function reviewText() {
     const out = [`# Japanese practice review — lesson ${lesson.id}`, `(${lesson.title})`, ''];
     if (enJa(lesson)) out.splice(2, 0, 'Mode: English → Japanese (I wrote the Japanese; JP is the answer key)');
-    if (partMode(lesson)) out.splice(2, 0, 'Mode: Particles (I typed each missing particle: [key] mine ✓/✗, and wrong first tries)');
+    if (partMode(lesson)) out.splice(2, 0, fillMode(lesson) ? 'Mode: Fill-in (I typed each missing word: [key] mine ✓/✗, and wrong first tries)' : 'Mode: Particles (I typed each missing particle: [key] mine ✓/✗, and wrong first tries)');
     items.forEach((it, i) => {
       const p = state.peek[i] || {};
       if (enJa(lesson)) {
@@ -1151,7 +1153,7 @@
         it.sentences.forEach(s => {
           const gi = lesson.sentences.indexOf(s);
           s.tokens.forEach((t, ti) => {
-            if (!isBlank(t)) return;
+            if (!isBlank(t, lesson)) return;
             const k = `${gi}:${ti}`, mine = String(state.blanks[k] || '').trim(), ok = blankOk(t, mine);
             const before = s.tokens.slice(Math.max(0, ti - 2), ti).map(x => typeof x === 'string' ? x : x.s).join('');
             const misses = (state.misses[k] || []).filter(m => m !== mine);
