@@ -477,15 +477,16 @@
           field('answers', k, 'Your Japanese (kana, kanji or romaji)…', 'Your Japanese', 'ja'), pc);
       }
       if (partMode(lesson)) {
-        // The English is shown as the meaning; particles are blanks; "Answers" shows the full sentence.
+        // Particles are blanks; the English meaning is hidden until "English"; "Answers" shows the full sentence.
         const pline = el('p', { className: 'jp-line' });
         s.tokens.forEach((t, ti) => pline.append(typeof t === 'string' ? t : isBlank(t, lesson) ? blankBox(t, gi, ti) : wordSpan(t, t.s, gi, ti)));
         const full = el('div', { className: 'reveal translation reveal-jp', lang: 'ja', hidden: true }, line);
+        const en = el('p', { className: 'reveal en-meaning', textContent: s.translation, hidden: true });
         const top = el('div', { className: 'pair-top' },
           el('span', { className: 'num', textContent: `${gi + 1}` }),
           el('div', { className: 'jp', lang: 'ja' },
-            el('div', { className: 'pair-buttons', lang: 'en' }, toggle('Answers', [full, ro], 'translation'), phraseBtn), pline));
-        return el('div', { className: 'pair' }, top, el('p', { className: 'en-meaning', textContent: s.translation }), ph, full, ro, pc);
+            el('div', { className: 'pair-buttons', lang: 'en' }, toggle('English', en, 'english'), toggle('Answers', [full, ro], 'translation'), phraseBtn), pline));
+        return el('div', { className: 'pair' }, top, en, ph, full, ro, pc);
       }
       const tr = el('p', { className: 'reveal translation', textContent: s.translation, hidden: true });
       // Number, sentence and its own Romaji / Translation buttons share the first row.
@@ -1160,7 +1161,7 @@
             out.push(`- …${before}[${t.s}${t.alt ? '/' + t.alt.join('/') : ''}] mine: ${mine || '(blank)'} ${ok ? '✓' : '✗'}${misses.length ? ` (first tried: ${misses.join(', ')})` : ''}`);
           });
         });
-        out.push(`Peeked: ${p.translation ? 'answers' : 'nothing'}`, '');
+        out.push(`Peeked: ${[p.english && 'English', p.translation && 'answers'].filter(Boolean).join(', ') || 'nothing'}`, '');
         return;
       }
       const peeked = [p.romaji && 'romaji', p.translation && 'translation'].filter(Boolean).join(', ') || 'nothing';
