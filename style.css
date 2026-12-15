@@ -287,8 +287,7 @@ li > .note-done { width: 1.15em; text-align: center; padding-top: .1em; }
 .en-word { border-radius: .2em; cursor: pointer; text-decoration: underline dotted 0.06em var(--muted); text-underline-offset: .2em; }
 
 /* Phrases marked for a retry */
-.pair-buttons .phrase-btn.picking { background: var(--unknown-soft); border-color: var(--unknown); color: var(--unknown); }
-.picking-phrase .word { cursor: crosshair; }
+.picking-phrase .word { cursor: crosshair; user-select: text; }
 .word.phrase-start { outline: 2px dashed var(--unknown); outline-offset: 1px; }
 .word.in-phrase { background: var(--unknown-soft); }
 .phrases { display: grid; gap: .4em; margin: .3em 0 .5em; }

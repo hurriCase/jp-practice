@@ -41,7 +41,8 @@
   let unknown = new Set(); // base keys
   let active = null;       // { el, token }
   let markMode = false;
-  let phrasePick = null;   // { gi, btn, start, startEl } while picking a phrase to retry
+  let phraseMode = false;  // top toggle: clicking / selecting words marks phrases to retry
+  let phrasePick = null;   // { gi, start, startEl } after the first word of a phrase is tapped
   const againTimers = {};  // forgot key -> timer: Again goes to Anki after a short undo window
   const AGAIN_DELAY = 10000;
   let server = false;      // true when served by server.py (Obsidian + Anki actions)
@@ -461,9 +462,6 @@
       const ro = el('p', { className: 'reveal romaji', lang: 'ja-Latn', textContent: s.romaji, hidden: true });
       const pc = (pairChecks[i] ||= [])[k] = el('div', { className: 'check pair-check', hidden: true });
       const ph = phraseBoxes[gi] = el('div', { className: 'phrases', hidden: true });
-      const phraseBtn = el('button', { type: 'button', className: 'phrase-btn', textContent: 'Phrase',
-        title: 'Mark a phrase you misunderstood: Claude will build a new sentence around it' });
-      phraseBtn.onclick = () => startPhrase(gi, phraseBtn);
       if (enJa(lesson)) {
         // The English is the task; "Japanese" reveals the answer (its words stay clickable).
         // English words with an `e` link open the same word panel as a hint.
@@ -471,7 +469,7 @@
         const top = el('div', { className: 'pair-top' },
           el('span', { className: 'num', textContent: `${gi + 1}` }),
           el('div', { className: 'en-task' },
-            el('div', { className: 'pair-buttons' }, toggle('Romaji', ro, 'romaji'), toggle('Japanese', ans, 'translation'), phraseBtn),
+            el('div', { className: 'pair-buttons' }, toggle('Romaji', ro, 'romaji'), toggle('Japanese', ans, 'translation')),
             enLine(s, gi)));
         return el('div', { className: 'pair' }, top, ph, ro, ans,
           field('answers', k, 'Your Japanese (kana, kanji or romaji)…', 'Your Japanese', 'ja'), pc);
@@ -485,7 +483,7 @@
         const top = el('div', { className: 'pair-top' },
           el('span', { className: 'num', textContent: `${gi + 1}` }),
           el('div', { className: 'jp', lang: 'ja' },
-            el('div', { className: 'pair-buttons', lang: 'en' }, toggle('English', en, 'english'), toggle('Answers', [full, ro], 'translation'), phraseBtn), pline));
+            el('div', { className: 'pair-buttons', lang: 'en' }, toggle('English', en, 'english'), toggle('Answers', [full, ro], 'translation')), pline));
         return el('div', { className: 'pair' }, top, en, ph, full, ro, pc);
       }
       const tr = el('p', { className: 'reveal translation', textContent: s.translation, hidden: true });
@@ -493,7 +491,7 @@
       const top = el('div', { className: 'pair-top' },
         el('span', { className: 'num', textContent: `${gi + 1}` }),
         el('div', { className: 'jp', lang: 'ja' },
-          el('div', { className: 'pair-buttons', lang: 'en' }, toggle('Romaji', ro, 'romaji'), toggle('Translation', tr, 'translation'), phraseBtn), line));
+          el('div', { className: 'pair-buttons', lang: 'en' }, toggle('Romaji', ro, 'romaji'), toggle('Translation', tr, 'translation')), line));
       return el('div', { className: 'pair' }, top, ph, ro, tr,
         field('reading', k, 'Romaji…', 'Your romaji', 'ja-Latn'),
         field('answers', k, 'Translation…', 'Your translation'), pc);
@@ -590,44 +588,59 @@
 
   /* ---------- phrases to retry ---------- */
   // "Phrase" → tap the first and the last word; Claude later writes a new sentence around it.
-  function startPhrase(gi, btn) {
-    if (phrasePick && phrasePick.gi === gi) { endPhrasePick(); status('Phrase cancelled.'); return; }   // the button again: cancel
+  function setPhraseMode(on) {
     endPhrasePick();
-    closePanel();
-    phrasePick = { gi, btn, start: null, startEl: null };
-    btn.textContent = 'Tap first word…';
-    btn.classList.add('picking');
-    document.body.classList.add('picking-phrase');
-    status('Tap the first and then the last word of the phrase (the same word twice for one word). Press Phrase again or Esc to cancel.');
+    phraseMode = on;
+    if (on && markMode) setMarkMode(false);
+    $('#phrase-mode').setAttribute('aria-pressed', String(on));
+    document.body.classList.toggle('picking-phrase', on);
+    if (on) closePanel();
+    status(on ? 'Phrase mode: select a phrase with the mouse, or tap its first and last word (the same word twice for one word). Press Phrase mode again to go back.' : '');
   }
   function endPhrasePick() {
     if (!phrasePick) return;
-    phrasePick.btn.textContent = 'Phrase';
-    phrasePick.btn.classList.remove('picking');
     phrasePick.startEl?.classList.remove('phrase-start');
-    document.body.classList.remove('picking-phrase');
     phrasePick = null;
   }
+  // Two taps: the first word, then the last word of the same sentence.
   function pickPhraseWord(w) {
     const gi = +w.dataset.s, ti = +w.dataset.ti;
-    if (gi !== phrasePick.gi) { status('Pick words from the same sentence (Esc cancels).'); return; }
-    if (phrasePick.start == null) {
-      phrasePick.start = ti; phrasePick.startEl = w;
+    if (!phrasePick || gi !== phrasePick.gi) {   // first tap, or a tap in another sentence starts over
+      endPhrasePick();
+      phrasePick = { gi, start: ti, startEl: w };
       w.classList.add('phrase-start');
-      phrasePick.btn.textContent = 'Tap last word…';
+      status('Now tap the last word of the phrase (Esc cancels).');
       return;
     }
     const { start, startEl } = phrasePick;
     endPhrasePick();
-    let en = null;
-    if (startEl.classList.contains('en-word') && w.classList.contains('en-word')) {
-      const [a, b] = startEl.compareDocumentPosition(w) & Node.DOCUMENT_POSITION_FOLLOWING ? [startEl, w] : [w, startEl];
-      const r = document.createRange();
-      r.setStartBefore(a); r.setEndAfter(b);
-      en = r.toString();
-    }
-    addPhrase(gi, Math.min(start, ti), Math.max(start, ti), en);
+    addPhrase(gi, Math.min(start, ti), Math.max(start, ti), enBetween(startEl, w));
   }
+  // EN→JP sentences: the English words between two hint words, as the phrase's English.
+  function enBetween(x, y) {
+    if (!x.classList.contains('en-word') || !y.classList.contains('en-word')) return null;
+    const [a, b] = x.compareDocumentPosition(y) & Node.DOCUMENT_POSITION_FOLLOWING ? [x, y] : [y, x];
+    const r = document.createRange();
+    r.setStartBefore(a); r.setEndAfter(b);
+    return r.toString();
+  }
+  // Mouse selection: every word the selection touches, within one sentence.
+  let skipClick = false;
+  function phraseFromSelection() {
+    const sel = window.getSelection();
+    if (!phraseMode || !sel || sel.isCollapsed) return;
+    const words = [...document.querySelectorAll('.word[data-s]')].filter(w => sel.containsNode(w, true));
+    if (!words.length) return;
+    const gi = +words[0].dataset.s;
+    if (words.some(w => +w.dataset.s !== gi)) { status('Select words from one sentence only.'); sel.removeAllRanges(); return; }
+    const tis = words.map(w => +w.dataset.ti);
+    endPhrasePick();
+    sel.removeAllRanges();
+    skipClick = true; setTimeout(() => { skipClick = false; }, 0);
+    addPhrase(gi, Math.min(...tis), Math.max(...tis), enBetween(words[0], words[words.length - 1]));
+  }
+  document.addEventListener('mouseup', () => setTimeout(phraseFromSelection, 0));
+  document.addEventListener('touchend', () => setTimeout(phraseFromSelection, 0));
   function addPhrase(gi, from, to, en) {
     const text = jpText(lesson.sentences[gi].tokens.slice(from, to + 1));
     state.phrases.push({ s: gi, from, to, text, ...(en ? { en } : {}), note: '' });
@@ -854,7 +867,8 @@
 
   /* ---------- words ---------- */
   function onWord(w, t) {
-    if (phrasePick) { pickPhraseWord(w); return; }
+    if (skipClick) return;
+    if (phraseMode) { pickPhraseWord(w); return; }
     if (markMode) toggleUnknown(keyOf(t));
     else if (active && active.el === w) { closePanel(); return; } // second click deselects
     if (w.classList.contains('en-word')) noteHint(w, t);
@@ -1653,7 +1667,8 @@
   $('#export').onclick = exportBackup;
   $('#new-lesson').onclick = openNewLesson;
   const markBtn = $('#mark-mode');
-  const setMarkMode = on => { markMode = on; markBtn.setAttribute('aria-pressed', String(on)); };
+  function setMarkMode(on) { markMode = on; markBtn.setAttribute('aria-pressed', String(on)); if (on && phraseMode) setPhraseMode(false); }
+  $('#phrase-mode').onclick = () => setPhraseMode(!phraseMode);
   markBtn.onclick = () => setMarkMode(!markMode);
   const newBtn = $('#show-new');
   const setShowNew = on => { prefs.showNew = on; savePrefs(); newBtn.setAttribute('aria-pressed', String(on)); document.body.classList.toggle('show-new', on); };
@@ -1697,7 +1712,7 @@
     // Esc closes the dialog or the word bar from anywhere, even while typing.
     if (e.key === 'Escape' && tipFor) { e.preventDefault(); hideTip(); return; }
     if (e.key === 'Escape' && document.body.classList.contains('menu-open')) { e.preventDefault(); setMenu(false); return; }
-    if (e.key === 'Escape' && phrasePick) { e.preventDefault(); endPhrasePick(); status(''); return; }
+    if (e.key === 'Escape' && phrasePick) { e.preventDefault(); endPhrasePick(); status('Phrase start cancelled.'); return; }
     if (e.key === 'Escape' && !$('#sheet').hidden) { e.preventDefault(); closeSheet(); return; }
     if (e.key === 'Escape' && !$('#panel').hidden) { e.preventDefault(); closePanel(); return; }
     if (!$('#sheet').hidden) return;
@@ -1706,6 +1721,7 @@
     else if (e.key === '-') setZoom(prefs.zoom - 10);
     else if (e.key === '0') setZoom(100);
     else if (e.key === 'm' || e.key === 'M') setMarkMode(!markMode);
+    else if (e.key === 'p' || e.key === 'P') setPhraseMode(!phraseMode);
     else if ((e.key === 'u' || e.key === 'U') && active) toggleUnknown(keyOf(active.token));
     else return;
     e.preventDefault();
