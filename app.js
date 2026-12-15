@@ -375,6 +375,40 @@
     window.addEventListener('pagehide', () => flushWrite());
   }
 
+  /* ---------- show all: one top-bar button per reveal kind (Romaji, English, Answers…) ---------- */
+  // Each button opens or closes that panel in every sentence, by pressing the sentence's own
+  // button, so peeks are recorded exactly as if pressed one by one.
+  function buildShowAll() {
+    const box = $('#show-all');
+    if (!box) return;
+    box.replaceChildren();
+    const groups = new Map();
+    for (const b of document.querySelectorAll('#sentences .pair-buttons button[class^="toggle-"]')) {
+      const key = `${b.className}|${b.textContent}`;
+      if (!groups.has(key)) groups.set(key, { label: b.textContent, sel: `#sentences .pair-buttons button.${b.className}` });
+    }
+    for (const g of groups.values()) {
+      const all = el('button', { type: 'button', textContent: `All ${g.label}`,
+        title: `Show or hide ${g.label.toLowerCase()} for every sentence` });
+      all.dataset.sel = g.sel;
+      all.setAttribute('aria-pressed', 'false');
+      all.onclick = () => {
+        const btns = [...document.querySelectorAll(g.sel)];
+        const open = !btns.every(b => b.getAttribute('aria-expanded') === 'true');
+        for (const b of btns) if ((b.getAttribute('aria-expanded') === 'true') !== open) b.click();
+        refreshShowAll();
+      };
+      box.append(all);
+    }
+    refreshShowAll();
+  }
+  function refreshShowAll() {
+    for (const all of document.querySelectorAll('#show-all button')) {
+      const btns = [...document.querySelectorAll(all.dataset.sel)];
+      all.setAttribute('aria-pressed', String(btns.length > 0 && btns.every(b => b.getAttribute('aria-expanded') === 'true')));
+    }
+  }
+
   /* ---------- rendering ---------- */
   function openLesson(id) {
     if (db && save.dirty) flushWrite();
@@ -396,6 +430,7 @@
     showChecks();
     refreshMarks();
     renderPhrases();
+    buildShowAll();
     rebuildSelect();
     status('');
     document.title = `${lesson.title} · Japanese Reading Practice`;
@@ -451,6 +486,7 @@
         const open = [].concat(panel)[0].hidden;   // panel may be a list (Answers: sentence + romaji)
         setReveal(b, panel, open);
         if (open && !peek[field]) { peek[field] = true; saveState(); }
+        refreshShowAll();
       };
       return b;
     };

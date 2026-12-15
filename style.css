@@ -360,3 +360,6 @@ html, body { overflow-x: clip; }
 .blank.right { border-bottom-color: #2e8b57; background: rgba(46, 139, 87, .14); }
 .blank.wrong { border-bottom-color: #c0392b; background: rgba(192, 57, 43, .14); }
 .en-meaning { margin: .2em 0 .4em 2.2rem; opacity: .75; font-size: 1rem; }
+
+/* Top bar: show romaji / English / answers for every sentence */
+.show-all { display: contents; }
