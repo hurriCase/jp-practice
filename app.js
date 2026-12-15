@@ -448,7 +448,7 @@
       const b = el('button', { type: 'button', textContent: label, className: `toggle-${field}` });
       b.setAttribute('aria-expanded', 'false');
       b.onclick = () => {
-        const open = panel.hidden;
+        const open = [].concat(panel)[0].hidden;   // panel may be a list (Answers: sentence + romaji)
         setReveal(b, panel, open);
         if (open && !peek[field]) { peek[field] = true; saveState(); }
       };
