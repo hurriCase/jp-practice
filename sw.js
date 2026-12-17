@@ -2,7 +2,7 @@
 // gh-db.js keeps them in localStorage. Shell files come from the network first (revalidated,
 // so the page, script and style are always the same version); the cache is only for offline
 // or a very slow connection.
-const CACHE = 'jp-practice-shell-56691fe48a';
+const CACHE = 'jp-practice-shell-bfd8360166';
 const SHELL = ['./', 'index.html', 'app.js', 'gh-db.js', 'style.css', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-180.png'];
 const SLOW_MS = 4000;

@@ -492,7 +492,7 @@
     };
 
     const pairs = it.sentences.map((s, k) => {
-      const gi = i * n + k;   // the sentence's index in the lesson
+      const gi = lesson.sentences.indexOf(s);   // the sentence's index in the lesson (the last exercise may hold just one)
       const line = el('p', { className: 'jp-line' });
       s.tokens.forEach((t, ti) => line.append(typeof t === 'string' ? t : wordSpan(t, t.s, gi, ti)));
       const ro = el('p', { className: 'reveal romaji', lang: 'ja-Latn', textContent: s.romaji, hidden: true });
